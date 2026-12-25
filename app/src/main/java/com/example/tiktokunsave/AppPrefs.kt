@@ -11,7 +11,8 @@ data class UnsaveConfig(
     val afterUnsaveMs: Long = 2000L,
     val afterSwipeMs: Long = 2000L,
     val verifyTimeoutMs: Long = 2500L,
-    val scanRadiusDp: Int = 32,
+    val scanWidthDp: Int = 68,
+    val scanHeightDp: Int = 240,
     val pauseOnLeaveTikTok: Boolean = true
 )
 
@@ -27,7 +28,8 @@ class AppPrefs(context: Context) {
         afterUnsaveMs = prefs.getLong(KEY_AFTER_UNSAVE_MS, 2000L).coerceIn(400L, 10000L),
         afterSwipeMs = prefs.getLong(KEY_AFTER_SWIPE_MS, 2000L).coerceIn(500L, 10000L),
         verifyTimeoutMs = prefs.getLong(KEY_VERIFY_TIMEOUT_MS, 2500L).coerceIn(1000L, 8000L),
-        scanRadiusDp = prefs.getInt(KEY_SCAN_RADIUS_DP, 32).coerceIn(18, 64),
+        scanWidthDp = prefs.getInt(KEY_SCAN_WIDTH_DP, 68).coerceIn(44, 120),
+        scanHeightDp = prefs.getInt(KEY_SCAN_HEIGHT_DP, 240).coerceIn(64, 420),
         pauseOnLeaveTikTok = prefs.getBoolean(KEY_PAUSE_ON_LEAVE, true)
     )
 
@@ -41,7 +43,8 @@ class AppPrefs(context: Context) {
             .putLong(KEY_AFTER_UNSAVE_MS, config.afterUnsaveMs.coerceIn(400L, 10000L))
             .putLong(KEY_AFTER_SWIPE_MS, config.afterSwipeMs.coerceIn(500L, 10000L))
             .putLong(KEY_VERIFY_TIMEOUT_MS, config.verifyTimeoutMs.coerceIn(1000L, 8000L))
-            .putInt(KEY_SCAN_RADIUS_DP, config.scanRadiusDp.coerceIn(18, 64))
+            .putInt(KEY_SCAN_WIDTH_DP, config.scanWidthDp.coerceIn(44, 120))
+            .putInt(KEY_SCAN_HEIGHT_DP, config.scanHeightDp.coerceIn(64, 420))
             .putBoolean(KEY_PAUSE_ON_LEAVE, config.pauseOnLeaveTikTok)
             .apply()
     }
@@ -75,7 +78,8 @@ class AppPrefs(context: Context) {
         private const val KEY_AFTER_UNSAVE_MS = "after_unsave_ms"
         private const val KEY_AFTER_SWIPE_MS = "after_swipe_ms"
         private const val KEY_VERIFY_TIMEOUT_MS = "verify_timeout_ms"
-        private const val KEY_SCAN_RADIUS_DP = "scan_radius_dp"
+        private const val KEY_SCAN_WIDTH_DP = "scan_width_dp"
+        private const val KEY_SCAN_HEIGHT_DP = "scan_height_dp"
         private const val KEY_PAUSE_ON_LEAVE = "pause_on_leave_tiktok"
         private const val KEY_TARGET_X = "target_x"
         private const val KEY_TARGET_Y = "target_y"

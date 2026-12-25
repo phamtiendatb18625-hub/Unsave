@@ -105,9 +105,8 @@ class UnsaveAccessibilityService : AccessibilityService() {
         mainHandler.post {
             val tv = targetView ?: return@post
             val tp = targetParams ?: return@post
-            val sizePx = dpToPx(config.scanRadiusDp * 2)
-            tp.width = sizePx
-            tp.height = sizePx
+            tp.width = dpToPx(config.scanWidthDp)
+            tp.height = dpToPx(config.scanHeightDp)
             try {
                 windowManager.updateViewLayout(tv, tp)
             } catch (_: IllegalArgumentException) {
@@ -120,7 +119,7 @@ class UnsaveAccessibilityService : AccessibilityService() {
         mainHandler.post {
             if (hudView != null || targetView != null) {
                 reloadConfig()
-                updateHudStatus("Sẵn sàng — kéo ô vàng lên nút Lưu")
+                updateHudStatus("Sẵn sàng — phủ dải vàng lên cột nút Lưu")
                 return@post
             }
             addTargetOverlay()
@@ -159,21 +158,22 @@ class UnsaveAccessibilityService : AccessibilityService() {
         val inflater = LayoutInflater.from(this)
         val view = inflater.inflate(R.layout.overlay_target, null)
         val bounds = currentScreenBounds()
-        val sizePx = dpToPx(config.scanRadiusDp * 2)
-        val defaultX = (bounds.width() * 0.84f).roundToInt() - sizePx / 2
-        val defaultY = (bounds.height() * 0.62f).roundToInt() - sizePx / 2
+        val widthPx = dpToPx(config.scanWidthDp)
+        val heightPx = dpToPx(config.scanHeightDp)
+        val defaultX = (bounds.width() * 0.90f).roundToInt() - widthPx / 2
+        val defaultY = (bounds.height() * 0.62f).roundToInt() - heightPx / 2
 
         val params = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
+            widthPx,
+            heightPx,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getTargetX(defaultX).coerceIn(0, (bounds.width() - sizePx).coerceAtLeast(0))
-            y = prefs.getTargetY(defaultY).coerceIn(0, (bounds.height() - sizePx).coerceAtLeast(0))
+            x = prefs.getTargetX(defaultX).coerceIn(0, (bounds.width() - widthPx).coerceAtLeast(0))
+            y = prefs.getTargetY(defaultY).coerceIn(0, (bounds.height() - heightPx).coerceAtLeast(0))
         }
 
         view.setOnTouchListener(object : View.OnTouchListener {
@@ -379,8 +379,8 @@ class UnsaveAccessibilityService : AccessibilityService() {
                             continue
                         }
 
-                        // Wait until the bookmark actually turns WHITE (or times out)
-                        val turnedWhite = waitUntilWhite(config.verifyTimeoutMs)
+                        // Wait until the EXACT tapped bookmark location turns WHITE
+                        val turnedWhite = waitUntilWhite(detected.tapX, detected.tapY, config.verifyTimeoutMs)
                         if (!isRunning.get()) break
 
                         if (turnedWhite) {
@@ -446,12 +446,13 @@ class UnsaveAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun waitUntilWhite(timeoutMs: Long): Boolean {
+    private fun waitUntilWhite(tapX: Float, tapY: Float, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
+        val halfBoxPx = dpToPx(24)
         // Give TikTok UI a brief moment to react before polling screenshot
         sleepInterruptible(650L)
         while (isRunning.get() && System.currentTimeMillis() < deadline) {
-            val res = captureAndAnalyze()
+            val res = captureAndAnalyzeTight(tapX, tapY, halfBoxPx)
             if (res != null && res.state == IconState.UNSAVED_WHITE) {
                 return true
             }
@@ -519,15 +520,58 @@ class UnsaveAccessibilityService : AccessibilityService() {
             val fallbackX = screenRect.exactCenterX()
             val fallbackY = screenRect.exactCenterY()
 
-            val analysis = BookmarkColorDetector.analyze(
+            val analysis = BookmarkColorDetector.scanStrip(
                 bitmap = bmp,
-                region = scaledRect,
-                fallbackCenterX = fallbackX * scaleX,
-                fallbackCenterY = fallbackY * scaleY
+                stripRect = scaledRect,
+                density = resources.displayMetrics.density * scaleX
             )
             return analysis.copy(
                 tapX = if (scaleX != 0f) analysis.tapX / scaleX else fallbackX,
                 tapY = if (scaleY != 0f) analysis.tapY / scaleY else fallbackY
+            )
+        } finally {
+            softwareBitmap?.recycle()
+            mainHandler.post { tv.visibility = View.VISIBLE }
+        }
+    }
+
+    private fun captureAndAnalyzeTight(centerX: Float, centerY: Float, halfBoxPx: Int): DetectionResult? {
+        val tv = targetView ?: return null
+
+        val sinceLast = System.currentTimeMillis() - lastScreenshotTime
+        if (sinceLast < MIN_SCREENSHOT_INTERVAL_MS) {
+            sleepInterruptible(MIN_SCREENSHOT_INTERVAL_MS - sinceLast)
+        }
+        if (isRunning.get().not() && Thread.currentThread() === workerThread) return null
+
+        val hideReady = CountDownLatch(1)
+        mainHandler.post {
+            tv.visibility = View.INVISIBLE
+            hideReady.countDown()
+        }
+        hideReady.await(500L, TimeUnit.MILLISECONDS)
+        sleepInterruptible(80L)
+
+        var softwareBitmap: Bitmap? = null
+        try {
+            softwareBitmap = takeScreenshotBlocking()
+            val bmp = softwareBitmap ?: return null
+
+            val bounds = currentScreenBounds()
+            val scaleX = if (bounds.width() > 0) bmp.width.toFloat() / bounds.width() else 1f
+            val scaleY = if (bounds.height() > 0) bmp.height.toFloat() / bounds.height() else 1f
+
+            val tightRect = Rect(
+                ((centerX - halfBoxPx) * scaleX).roundToInt(),
+                ((centerY - halfBoxPx) * scaleY).roundToInt(),
+                ((centerX + halfBoxPx) * scaleX).roundToInt(),
+                ((centerY + halfBoxPx) * scaleY).roundToInt()
+            )
+            return BookmarkColorDetector.analyzeTightBox(
+                bitmap = bmp,
+                box = tightRect,
+                fallbackX = centerX,
+                fallbackY = centerY
             )
         } finally {
             softwareBitmap?.recycle()

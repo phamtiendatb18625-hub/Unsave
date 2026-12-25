@@ -22,8 +22,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etMaxFailStreak: EditText
     private lateinit var etAfterUnsaveMs: EditText
     private lateinit var etAfterSwipeMs: EditText
-    private lateinit var etVerifyTimeoutMs: EditText
-    private lateinit var etScanRadiusDp: EditText
+    private lateinit var etScanWidthDp: EditText
+    private lateinit var etScanHeightDp: EditText
     private lateinit var cbPauseOnLeaveTikTok: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,8 +38,8 @@ class MainActivity : AppCompatActivity() {
         etMaxFailStreak = findViewById(R.id.etMaxFailStreak)
         etAfterUnsaveMs = findViewById(R.id.etAfterUnsaveMs)
         etAfterSwipeMs = findViewById(R.id.etAfterSwipeMs)
-        etVerifyTimeoutMs = findViewById(R.id.etVerifyTimeoutMs)
-        etScanRadiusDp = findViewById(R.id.etScanRadiusDp)
+        etScanWidthDp = findViewById(R.id.etScanWidthDp)
+        etScanHeightDp = findViewById(R.id.etScanHeightDp)
         cbPauseOnLeaveTikTok = findViewById(R.id.cbPauseOnLeaveTikTok)
 
         loadConfigIntoUi()
@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             svc.showOverlays()
-            Toast.makeText(this, "Đã hiện thanh nổi và ô quét màu vàng", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Đã hiện thanh nổi và dải quét dọc", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<Button>(R.id.btnOpenTikTok).setOnClickListener {
@@ -115,8 +115,8 @@ class MainActivity : AppCompatActivity() {
         etMaxFailStreak.setText(cfg.maxFailStreak.toString())
         etAfterUnsaveMs.setText(cfg.afterUnsaveMs.toString())
         etAfterSwipeMs.setText(cfg.afterSwipeMs.toString())
-        etVerifyTimeoutMs.setText(cfg.verifyTimeoutMs.toString())
-        etScanRadiusDp.setText(cfg.scanRadiusDp.toString())
+        etScanWidthDp.setText(cfg.scanWidthDp.toString())
+        etScanHeightDp.setText(cfg.scanHeightDp.toString())
         cbPauseOnLeaveTikTok.isChecked = cfg.pauseOnLeaveTikTok
     }
 
@@ -130,8 +130,9 @@ class MainActivity : AppCompatActivity() {
             maxCooldownRetries = current.maxCooldownRetries,
             afterUnsaveMs = etAfterUnsaveMs.text.toString().toLongOrNull() ?: current.afterUnsaveMs,
             afterSwipeMs = etAfterSwipeMs.text.toString().toLongOrNull() ?: current.afterSwipeMs,
-            verifyTimeoutMs = etVerifyTimeoutMs.text.toString().toLongOrNull() ?: current.verifyTimeoutMs,
-            scanRadiusDp = etScanRadiusDp.text.toString().toIntOrNull() ?: current.scanRadiusDp,
+            verifyTimeoutMs = current.verifyTimeoutMs,
+            scanWidthDp = etScanWidthDp.text.toString().toIntOrNull() ?: current.scanWidthDp,
+            scanHeightDp = etScanHeightDp.text.toString().toIntOrNull() ?: current.scanHeightDp,
             pauseOnLeaveTikTok = cbPauseOnLeaveTikTok.isChecked
         )
         prefs.saveConfig(updated)
