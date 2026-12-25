@@ -631,17 +631,21 @@ class UnsaveAccessibilityService : AccessibilityService() {
 
     private fun performSwipeUp(): Boolean {
         val b = currentScreenBounds()
-        val jitterX = Random.nextInt(-18, 19).toFloat()
-        val startX = b.width() * 0.50f + jitterX
-        val endX = b.width() * 0.50f + Random.nextInt(-14, 15).toFloat()
-        val startY = b.height() * 0.76f + Random.nextInt(-20, 21).toFloat()
-        val endY = b.height() * 0.24f + Random.nextInt(-20, 21).toFloat()
+        // Swipe in the open mid-left area to avoid:
+        // - center-bottom photo/slideshow pagination dots (~50% X, ~72%-80% Y)
+        // - right-side action icons (~84%-100% X)
+        // - Android edge back gesture (0%-6% X)
+        val jitterX = Random.nextInt(-16, 17).toFloat()
+        val startX = b.width() * 0.32f + jitterX
+        val endX = b.width() * 0.32f + Random.nextInt(-12, 13).toFloat()
+        val startY = b.height() * 0.60f + Random.nextInt(-18, 19).toFloat()
+        val endY = b.height() * 0.20f + Random.nextInt(-18, 19).toFloat()
 
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
         }
-        val duration = Random.nextLong(240L, 320L)
+        val duration = Random.nextLong(200L, 260L)
         val stroke = GestureDescription.StrokeDescription(path, 0L, duration)
         return dispatchGestureBlocking(GestureDescription.Builder().addStroke(stroke).build())
     }
