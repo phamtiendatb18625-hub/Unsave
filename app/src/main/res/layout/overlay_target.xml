@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/targetRoot"
-    android:layout_width="64dp"
-    android:layout_height="64dp"
+    android:layout_width="68dp"
+    android:layout_height="240dp"
     android:background="@drawable/bg_target_box">
+
+    <!-- Subtle vertical center guide for aligning the right-hand icon column -->
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="center_horizontal"
+        android:background="#55FACE15" />
 
     <View
         android:layout_width="10dp"

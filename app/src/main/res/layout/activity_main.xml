@@ -288,12 +288,12 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Thời gian chờ trắng (ms)"
+                        android:text="Rộng dải quét (dp)"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
                     <EditText
-                        android:id="@+id/etVerifyTimeoutMs"
+                        android:id="@+id/etScanWidthDp"
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
                         android:inputType="number"
@@ -311,12 +311,12 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Bán kính vùng quét (dp)"
+                        android:text="Cao dải quét (dp)"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
                     <EditText
-                        android:id="@+id/etScanRadiusDp"
+                        android:id="@+id/etScanHeightDp"
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
                         android:inputType="number"
@@ -366,7 +366,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="1) Bấm Hiện thanh nổi.\n2) Mở TikTok → Hồ sơ → Yêu thích → mở video đầu.\n3) Kéo ô vàng nét đứt bao trọn biểu tượng Lưu.\n4) Bấm Test để chắc chắn app đọc đúng CAM/TRẮNG.\n5) Bấm Chạy."
+                android:text="1) Bấm Hiện thanh nổi.\n2) Mở TikTok → Hồ sơ → Yêu thích → mở video đầu.\n3) Kéo dải vàng dọc phủ hết vùng nút Lưu hay dịch lên/xuống.\n4) Bấm Test để chắc chắn app định vị đúng CAM/TRẮNG.\n5) Bấm Chạy."
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
