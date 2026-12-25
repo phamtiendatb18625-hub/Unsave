@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bookmark shape -->
+    <path
+        android:fillColor="#FACE15"
+        android:pathData="M34,26 C34,22.7 36.7,20 40,20 L68,20 C71.3,20 74,22.7 74,26 L74,84 L54,71 L34,84 Z" />
+    <!-- Slash indicating unsave -->
+    <path
+        android:strokeColor="#FE2C55"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M28,74 L80,32" />
+</vector>
