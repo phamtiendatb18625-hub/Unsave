@@ -27,30 +27,37 @@ data class DetectionResult(
 }
 
 object BookmarkColorDetector {
-    // TikTok saved bookmark is warm yellow-orange (#FACE15 -> H≈49°, S≈0.92, V≈0.98)
-    private const val ORANGE_HUE_MIN = 22f
-    private const val ORANGE_HUE_MAX = 65f
-    private const val ORANGE_SAT_MIN = 0.45f
-    private const val ORANGE_VAL_MIN = 0.50f
+    // Tight HSV range for TikTok's vivid golden-yellow Bookmark icon (#FACE15 -> H≈49°, S≈0.92, V≈0.98)
+    // Rejects skin tones, wood, warm walls, sunset orange, faded yellow, and green-yellow.
+    private const val ORANGE_HUE_MIN = 35f
+    private const val ORANGE_HUE_MAX = 58f
+    private const val ORANGE_SAT_MIN = 0.68f
+    private const val ORANGE_VAL_MIN = 0.72f
 
     // Unsaved bookmark is white / light grey
     private const val WHITE_SAT_MAX = 0.22f
     private const val WHITE_VAL_MIN = 0.65f
 
     // For a tight verification box right around the tapped bookmark icon
-    private const val TIGHT_ORANGE_MIN_RATIO = 0.035f
+    private const val TIGHT_ORANGE_MIN_RATIO = 0.04f
     private const val TIGHT_WHITE_MIN_RATIO = 0.035f
 
     // For the tall vertical strip scanning the right-hand action bar
     private const val STRIP_WHITE_MIN_RATIO = 0.025f
     private const val STRIP_WHITE_MAX_RATIO = 0.55f // Above this is likely a bright white dialog/CAPTCHA
 
+    // Isolation check: real bookmark sits cleanly isolated against the video, not inside a yellow wall/shirt
+    private const val MAX_HALO_ORANGE_RATIO = 0.16f
+
     /**
      * Scans a tall vertical strip along TikTok's right action bar to locate the orange/yellow
      * Bookmark icon even when its vertical position shifts between videos.
      *
-     * Groups adjacent rows containing orange pixels into compact vertical clusters so we never
-     * average two unrelated orange areas together.
+     * Uses 4 checks to avoid mis-tapping yellow video backgrounds:
+     * 1. Tight vivid HSV matching #FACE15
+     * 2. Compact icon-sized bounding box and aspect ratio (height/width)
+     * 3. Solid upper fill + left-right horizontal symmetry (bookmark silhouette)
+     * 4. Outer halo isolation check (rejects clusters surrounded by yellow background)
      */
     fun scanStrip(bitmap: Bitmap, stripRect: Rect, density: Float): DetectionResult {
         val left = stripRect.left.coerceIn(0, bitmap.width - 1)
@@ -63,7 +70,9 @@ object BookmarkColorDetector {
 
         val step = 2
         val hsv = FloatArray(3)
+        val sampledCols = ((right - left) + step - 1) / step
         val sampledRows = ((bottom - top) + step - 1) / step
+        val orangeMask = BooleanArray(sampledRows * sampledCols)
         val rowOrangeCount = IntArray(sampledRows)
         val rowSumX = LongArray(sampledRows)
         val rowMinX = IntArray(sampledRows) { Int.MAX_VALUE }
@@ -76,7 +85,9 @@ object BookmarkColorDetector {
         var rIdx = 0
         var y = top
         while (y < bottom) {
+            var cIdx = 0
             var x = left
+            val rowOffset = rIdx * sampledCols
             while (x < right) {
                 val pixel = bitmap.getPixel(x, y)
                 Color.colorToHSV(pixel, hsv)
@@ -85,6 +96,7 @@ object BookmarkColorDetector {
                 val v = hsv[2]
 
                 if (h in ORANGE_HUE_MIN..ORANGE_HUE_MAX && s >= ORANGE_SAT_MIN && v >= ORANGE_VAL_MIN) {
+                    orangeMask[rowOffset + cIdx] = true
                     totalOrange++
                     rowOrangeCount[rIdx]++
                     rowSumX[rIdx] += x
@@ -94,6 +106,7 @@ object BookmarkColorDetector {
                     totalWhite++
                 }
                 totalSampled++
+                cIdx++
                 x += step
             }
             rIdx++
@@ -107,20 +120,18 @@ object BookmarkColorDetector {
         val overallOrangeRatio = totalOrange.toFloat() / totalSampled
         val overallWhiteRatio = totalWhite.toFloat() / totalSampled
 
-        // Expected bookmark icon size bounds (adaptive to screen density)
+        // Expected TikTok bookmark icon size bounds (adaptive to screen density)
         val minRowPixels = (3 * density / step).toInt().coerceAtLeast(2)
-        val minClusterHeightPx = (14f * density).coerceAtLeast(18f)
-        val maxClusterHeightPx = (58f * density).coerceAtLeast(90f)
-        val minClusterPixels = ((minClusterHeightPx / step) * minRowPixels * 0.9f).toInt().coerceAtLeast(12)
-        val maxGapRows = (4f * density / step).toInt().coerceAtLeast(2)
+        val minClusterSizePx = (16f * density).coerceAtLeast(22f)
+        val maxClusterSizePx = (48f * density).coerceAtLeast(80f)
+        val minClusterPixels = ((minClusterSizePx / step) * minRowPixels * 1.1f).toInt().coerceAtLeast(16)
+        val maxGapRows = (3f * density / step).toInt().coerceAtLeast(2)
+        val haloPadPx = (6f * density).toInt().coerceAtLeast(6)
 
         data class Cluster(
             val score: Float,
             val tapX: Float,
-            val tapY: Float,
-            val pixels: Int,
-            val heightPx: Int,
-            val widthPx: Int
+            val tapY: Float
         )
 
         var best: Cluster? = null
@@ -159,25 +170,101 @@ object BookmarkColorDetector {
 
             val heightPx = (lastActiveRow - startRow + 1) * step
             val widthPx = if (cMaxX >= cMinX) (cMaxX - cMinX + step) else 0
+            val aspectRatio = if (widthPx > 0) heightPx.toFloat() / widthPx else 0f
 
-            // Filter out tiny speckles and huge flat orange/yellow video backgrounds
+            // Check 1: reasonable icon dimensions & bookmark-like aspect ratio (slightly taller than wide)
+            if (cPixels < minClusterPixels ||
+                heightPx < minClusterSizePx || heightPx > maxClusterSizePx ||
+                widthPx < (minClusterSizePx * 0.72f) || widthPx > maxClusterSizePx ||
+                aspectRatio !in 0.78f..1.65f
+            ) {
+                continue
+            }
+
+            // Check 2: solid fill density (real filled bookmark ≈ 0.65–0.85)
             val bboxSampledArea = ((heightPx.toFloat() / step) * (widthPx.toFloat() / step)).coerceAtLeast(1f)
             val fillDensity = cPixels.toFloat() / bboxSampledArea
-            val isReasonableSize = cPixels >= minClusterPixels &&
-                heightPx >= minClusterHeightPx &&
-                heightPx <= maxClusterHeightPx &&
-                widthPx <= (stripWidth * 0.96f) &&
-                fillDensity >= 0.20f
+            if (fillDensity < 0.40f) {
+                continue
+            }
 
-            if (isReasonableSize) {
-                val tapX = cSumX.toFloat() / cPixels
-                val tapY = cSumY.toFloat() / cPixels
-                // Favor compact clusters centered horizontally inside the right action bar
-                val centerPenalty = (abs(tapX - centerX) / stripWidth).coerceIn(0f, 1f)
-                val score = cPixels * (1.2f - centerPenalty * 0.6f) * fillDensity
-                if (best == null || score > best.score) {
-                    best = Cluster(score, tapX, tapY, cPixels, heightPx, widthPx)
+            val startCol = ((cMinX - left) / step).coerceIn(0, sampledCols - 1)
+            val endCol = ((cMaxX - left) / step).coerceIn(startCol, sampledCols - 1)
+            val midRow = (startRow + lastActiveRow) / 2
+
+            // Check 3: solid upper half + horizontal symmetry (left half ≈ right half)
+            var topFilled = 0
+            var topTotal = 0
+            var leftFilled = 0
+            var rightFilled = 0
+            val midCol = (startCol + endCol) / 2
+
+            for (r in startRow..lastActiveRow) {
+                val rOff = r * sampledCols
+                for (c in startCol..endCol) {
+                    val isO = orangeMask[rOff + c]
+                    if (r <= midRow) {
+                        topTotal++
+                        if (isO) topFilled++
+                    }
+                    if (isO) {
+                        if (c < midCol) leftFilled++
+                        else if (c > midCol) rightFilled++
+                    }
                 }
+            }
+            val topHalfFill = if (topTotal > 0) topFilled.toFloat() / topTotal else 0f
+            val symDiff = if (leftFilled + rightFilled > 0) {
+                abs(leftFilled - rightFilled).toFloat() / (leftFilled + rightFilled)
+            } else 1f
+            if (topHalfFill < 0.55f || symDiff > 0.35f) {
+                continue
+            }
+
+            // Check 4: outer halo isolation check (sample full bitmap around bbox so edges outside strip count too!)
+            val bLeft = cMinX
+            val bTop = top + startRow * step
+            val bRight = (cMaxX + step).coerceAtMost(bitmap.width)
+            val bBottom = (top + (lastActiveRow + 1) * step).coerceAtMost(bitmap.height)
+            val hLeft = (bLeft - haloPadPx).coerceAtLeast(0)
+            val hTop = (bTop - haloPadPx).coerceAtLeast(0)
+            val hRight = (bRight + haloPadPx).coerceAtMost(bitmap.width)
+            val hBottom = (bBottom + haloPadPx).coerceAtMost(bitmap.height)
+
+            var haloTotal = 0
+            var haloOrange = 0
+            var hy = hTop
+            while (hy < hBottom) {
+                var hx = hLeft
+                while (hx < hRight) {
+                    val insideCluster = hx in bLeft until bRight && hy in bTop until bBottom
+                    if (!insideCluster) {
+                        val px = bitmap.getPixel(hx, hy)
+                        Color.colorToHSV(px, hsv)
+                        if (hsv[0] in ORANGE_HUE_MIN..ORANGE_HUE_MAX &&
+                            hsv[1] >= ORANGE_SAT_MIN &&
+                            hsv[2] >= ORANGE_VAL_MIN
+                        ) {
+                            haloOrange++
+                        }
+                        haloTotal++
+                    }
+                    hx += step
+                }
+                hy += step
+            }
+            val haloOrangeRatio = if (haloTotal > 0) haloOrange.toFloat() / haloTotal else 0f
+            if (haloOrangeRatio > MAX_HALO_ORANGE_RATIO) {
+                continue
+            }
+
+            val tapX = cSumX.toFloat() / cPixels
+            val tapY = cSumY.toFloat() / cPixels
+            val centerPenalty = (abs(tapX - centerX) / stripWidth).coerceIn(0f, 1f)
+            val isolationBonus = 1f - haloOrangeRatio
+            val score = cPixels * fillDensity * (1f - symDiff * 0.5f) * isolationBonus * (1.2f - centerPenalty * 0.6f)
+            if (best == null || score > best.score) {
+                best = Cluster(score, tapX, tapY)
             }
         }
 
@@ -193,7 +280,6 @@ object BookmarkColorDetector {
             )
         }
 
-        // No orange bookmark cluster found: check if normal white action icons are visible
         val state = when {
             overallWhiteRatio in STRIP_WHITE_MIN_RATIO..STRIP_WHITE_MAX_RATIO -> IconState.UNSAVED_WHITE
             else -> IconState.UNKNOWN

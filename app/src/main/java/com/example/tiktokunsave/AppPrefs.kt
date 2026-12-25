@@ -11,7 +11,7 @@ data class UnsaveConfig(
     val afterUnsaveMs: Long = 2000L,
     val afterSwipeMs: Long = 2000L,
     val verifyTimeoutMs: Long = 2500L,
-    val scanWidthDp: Int = 68,
+    val scanWidthDp: Int = 56,
     val scanHeightDp: Int = 240,
     val pauseOnLeaveTikTok: Boolean = true
 )
@@ -28,7 +28,7 @@ class AppPrefs(context: Context) {
         afterUnsaveMs = prefs.getLong(KEY_AFTER_UNSAVE_MS, 2000L).coerceIn(400L, 10000L),
         afterSwipeMs = prefs.getLong(KEY_AFTER_SWIPE_MS, 2000L).coerceIn(500L, 10000L),
         verifyTimeoutMs = prefs.getLong(KEY_VERIFY_TIMEOUT_MS, 2500L).coerceIn(1000L, 8000L),
-        scanWidthDp = prefs.getInt(KEY_SCAN_WIDTH_DP, 68).coerceIn(44, 120),
+        scanWidthDp = prefs.getInt(KEY_SCAN_WIDTH_DP, 56).coerceIn(40, 120),
         scanHeightDp = prefs.getInt(KEY_SCAN_HEIGHT_DP, 240).coerceIn(64, 420),
         pauseOnLeaveTikTok = prefs.getBoolean(KEY_PAUSE_ON_LEAVE, true)
     )
@@ -43,7 +43,7 @@ class AppPrefs(context: Context) {
             .putLong(KEY_AFTER_UNSAVE_MS, config.afterUnsaveMs.coerceIn(400L, 10000L))
             .putLong(KEY_AFTER_SWIPE_MS, config.afterSwipeMs.coerceIn(500L, 10000L))
             .putLong(KEY_VERIFY_TIMEOUT_MS, config.verifyTimeoutMs.coerceIn(1000L, 8000L))
-            .putInt(KEY_SCAN_WIDTH_DP, config.scanWidthDp.coerceIn(44, 120))
+            .putInt(KEY_SCAN_WIDTH_DP, config.scanWidthDp.coerceIn(40, 120))
             .putInt(KEY_SCAN_HEIGHT_DP, config.scanHeightDp.coerceIn(64, 420))
             .putBoolean(KEY_PAUSE_ON_LEAVE, config.pauseOnLeaveTikTok)
             .apply()
